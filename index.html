@@ -2346,6 +2346,7 @@ r.classList.add('xm-wait');setTimeout(function(){r.classList.remove('xm-wait');}
   '.ny-sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}'+
   '.ny-open{position:fixed;inset:0;z-index:100;background:rgba(17,18,24,.97);cursor:pointer;animation:ny-in .35s ease-out;transition:opacity .8s ease-in-out}.ny-open.bye{opacity:0;pointer-events:none}.ny-open canvas{position:absolute;inset:0;width:100%;height:100%}'+
   '.ny-open p{position:absolute;left:0;right:0;top:calc(42% + min(17vw,150px));margin:0;text-align:center;color:#fff;font-weight:600;font-size:clamp(1.4rem,4vw,2.4rem);opacity:0;animation:ny-up .7s ease-out 1.5s forwards}'+
+  '.ny-open small{display:block;margin-top:.7rem;font-size:1.05rem;font-weight:500;color:#ffd98a}'+
   '@keyframes ny-in{from{opacity:0}}@keyframes ny-up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}';
   d.head.appendChild(st);
   var w=d.createElement('p');w.className='ny-wish enter e1';w.textContent='Happy New Year 2027';hero.querySelector('.container > div').prepend(w);
@@ -2409,13 +2410,15 @@ r.classList.add('xm-wait');setTimeout(function(){r.classList.remove('xm-wait');}
         noise=ac.createBuffer(1,ac.sampleRate*1.2|0,ac.sampleRate);for(var a=noise.getChannelData(0),i=0;i<a.length;i++)a[i]=Math.random()*2-1;
         ac.resume();start=ac.currentTime+.15;idx=0;timer=setInterval(tick,100);tick();
       }else if(ac){var old=ac;out.gain.setTargetAtTime(0,old.currentTime,.06);setTimeout(function(){old.close();},400);ac=null;}}
-    // browsers block sound until the visitor clicks, so start at once where allowed, otherwise on the first click or key press
-    var off=false;try{off=sessionStorage.getItem('xm-quiet')==='1';}catch(e){}
-    function unhook(){d.removeEventListener('click',first,true);d.removeEventListener('keydown',first,true);}
-    function first(e){if(b.contains(e.target)||(e.type==='keydown'&&/^(Escape|Tab|Shift|Control|Alt|Meta)$/.test(e.key)))return;unhook();if(!on)set(true);}
-    if(!off){d.addEventListener('click',first,true);d.addEventListener('keydown',first,true);
-      var probe=new AC();setTimeout(function(){var ok=probe.state==='running';probe.close();if(ok&&!on&&!d.hidden){unhook();set(true);}},400);}
-    b.addEventListener('click',function(){unhook();set(!on);try{sessionStorage.setItem('xm-quiet',on?'0':'1');}catch(e){}});
+    // The music is on by default on every visit. Browsers block sound until the visitor taps, clicks or presses a key,
+    // so it starts at once where that is allowed, otherwise with the very first touch anywhere on the page.
+    var ways=['mousedown','pointerup','touchend','click','keydown'];
+    function unhook(){ways.forEach(function(n){d.removeEventListener(n,first,true);});d.removeEventListener('visibilitychange',probe);}
+    function first(e){if(b.contains(e.target)||(e.type==='keydown'&&/^(Escape|Tab|Shift|Control|Alt|Meta)$/.test(e.key)))return;
+      var u=navigator.userActivation;if(u?!u.isActive:e.type!=='click'&&e.type!=='keydown')return;unhook();if(!on)set(true);}
+    function probe(){if(on||d.hidden)return;var p=new AC();setTimeout(function(){var ok=p.state==='running';p.close();if(ok&&!on&&!d.hidden&&!touched){unhook();set(true);}},400);}
+    var touched=false;ways.forEach(function(n){d.addEventListener(n,first,true);});d.addEventListener('visibilitychange',probe);probe();
+    b.addEventListener('click',function(){touched=true;unhook();set(!on);});
     d.addEventListener('visibilitychange',function(){if(!on||!ac)return;if(d.hidden){clearInterval(timer);ac.suspend();}else{ac.resume();timer=setInterval(tick,100);}});
   }
   // sparks that spell 2027
@@ -2451,11 +2454,12 @@ r.classList.add('xm-wait');setTimeout(function(){r.classList.remove('xm-wait');}
   if(seenIt){sky();return;}
   // the opening: three rockets, the middle one bursts into 2027. A tap, scroll or key skips it.
   var o=d.createElement('div'),oc=d.createElement('canvas'),op=d.createElement('p'),done=false,ot=0,ol=0,q=[];
-  o.className='ny-open';o.setAttribute('aria-hidden','true');op.textContent='Happy New Year';o.appendChild(oc);o.appendChild(op);d.body.appendChild(o);
+  o.className='ny-open';o.setAttribute('aria-hidden','true');op.textContent='Happy New Year';var hint=d.createElement('small');hint.textContent='Tap anywhere for music';op.appendChild(hint);o.appendChild(oc);o.appendChild(op);d.body.appendChild(o);
   var f=display(oc),k=Math.min(1,f.W/900+.4);
   [[.1,.5,.42,1],[.35,.18,.24,0],[.6,.82,.22,0],[1.5,.14,.66,0],[1.9,.86,.68,0],[2.5,.3,.16,0],[2.9,.72,.17,0]].forEach(function(r){q.push(r);});
   function close(){if(done)return;done=true;try{sessionStorage.setItem('ny-open','1');}catch(e){}
     ['wheel','touchmove','keydown'].forEach(function(n){removeEventListener(n,close);});o.classList.add('bye');sky();setTimeout(function(){o.remove();},850);}
+  var ht=setInterval(function(){if(!o.isConnected)clearInterval(ht);hint.style.visibility=d.querySelector('.ny-snd[aria-pressed=true]')?'hidden':'';},200);
   o.addEventListener('click',close);['wheel','touchmove','keydown'].forEach(function(n){addEventListener(n,close,{passive:true});});
   addEventListener('resize',f.size);
   (function run(t){if(!o.isConnected)return;requestAnimationFrame(run);if(!t)return;if(!ol)ol=t;var dt=Math.min(.05,(t-ol)/1000);ol=t;ot+=dt;
